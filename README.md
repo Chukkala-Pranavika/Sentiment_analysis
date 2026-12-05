@@ -61,9 +61,9 @@ Hyperparameters were tuned with GridSearchCV (3-fold CV, macro-F1), searching C,
 
 | | Baseline | Tuned |
 |---|---|---|
-| Accuracy | 69.0% | 69.3% |
+| Accuracy | 69.0% | 69.2% |
 | Macro-F1 | 0.69 | 0.70 |
-| Negative recall | 0.62 | 0.71 |
+| Negative recall | 0.62 | 0.70 |
 
 Accuracy changed little, but class balance improved: the tuned model catches many more negative tweets. This suggests the model is limited by its features (TF-IDF cannot capture sarcasm or deeper context), not by its settings.
 
@@ -85,7 +85,7 @@ An early comparison evaluated a model on rows it had been trained on, which infl
 
 ### Remaining limitation
 
-Borderline phrases such as "not bad" can still be misclassified. The tuned model improved negative recall, and slightly worsened this edge case. The app shows a confidence score and a low-confidence warning for such inputs.
+Negation marking joins a negation with the next word ("not bad" becomes "not_bad"), which fixed "not bad" being predicted as Negative at no cost in accuracy. In the training data "not bad" is mostly labeled Positive (6 of 11 tweets). The app shows a confidence score and a low-confidence warning for such inputs.
 
 ## Pre-trained Transformer Experiment
 
