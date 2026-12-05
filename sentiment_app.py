@@ -1,140 +1,75 @@
 import streamlit as st
 import joblib
-import re
-import nltk
+from preprocessing import clean_text, clean_batch  # clean_batch is required to load the pipeline
 
-from nltk.corpus import stopwords
-from nltk.stem import WordNetLemmatizer
-
-nltk.download('stopwords', quiet=True)
-nltk.download('wordnet', quiet=True)
-nltk.download('omw-1.4', quiet=True)
+st.set_page_config(page_title="Sentiment Analysis", page_icon="📊")
 
 @st.cache_resource
-def load_model():
-    model = joblib.load("best_sentiment_model.pkl")
-    tfidf = joblib.load("tfidf.pkl")
-    return model, tfidf
+def load_pipeline():
+    return joblib.load("sentiment_pipeline.pkl")
 
-model, tfidf = load_model()
+pipe = load_pipeline()
 
-stop_words = set(stopwords.words("english"))
-lemmatizer = WordNetLemmatizer()
-
-# Keep negation words — removing them breaks phrases like "not bad"
-negation_words = {"not", "no", "nor", "never", "n't"}
-custom_stopwords = stop_words - negation_words
-
-def clean_text(text):
-    text = text.lower()
-    text = re.sub(r"http\S+", "", text)
-    text = re.sub(r"[^a-zA-Z\s]", "", text)
-
-    words = text.split()
-
-    words = [word for word in words if word not in custom_stopwords]
-
-    words = [lemmatizer.lemmatize(word) for word in words]
-
-    return " ".join(words)
+LABELS = {-1: "Negative", 0: "Neutral", 1: "Positive"}
 
 st.title("📊 Sentiment Analysis using Machine Learning")
-
 st.markdown("""
-This application analyzes text sentiment and classifies it into:
-
-- 😊 Positive
-- 😐 Neutral
-- 😞 Negative
-
+Classifies text as 😊 Positive, 😐 Neutral or 😞 Negative.
 Enter your text below and click **Predict Sentiment**.
 """)
 
 st.sidebar.header("About Project")
-
 st.sidebar.write("""
-Dataset: Twitter Sentiment Dataset
+Dataset: Twitter Sentiment Dataset (27k tweets)
 
-Models Used:
-- Logistic Regression
-- Naive Bayes
-- SVM
+Final model: Logistic Regression, tuned with GridSearchCV
+(compared with Naive Bayes and SVM)
 
 Techniques:
-- Text Cleaning
-- Stopword Removal
+- Text cleaning
+- Stopword removal (negations kept)
 - Lemmatization
-- TF-IDF Vectorization
+- TF-IDF with unigrams + bigrams
 """)
-
-st.sidebar.header("Sample Reviews")
-
+st.sidebar.header("Sample Texts")
 st.sidebar.info("I really enjoyed this course and learned a lot.")
-
 st.sidebar.info("The service was average and acceptable.")
-
 st.sidebar.info("The product quality was poor and disappointing.")
 
 user_input = st.text_area("Enter your text:")
+
 if user_input:
-
-    st.subheader("Text Statistics")
-
-    st.write("Words:", len(user_input.split()))
-
-    st.write("Characters:", len(user_input))
+    st.write("Words:", len(user_input.split()), "| Characters:", len(user_input))
 
 if st.button("Predict Sentiment"):
-
     if user_input.strip() == "":
         st.warning("Please enter some text")
         st.stop()
 
-    cleaned_text = clean_text(user_input)
+    st.write("Processed text:")
+    st.code(clean_text(user_input))
 
-    st.write("Processed Text:")
-
-    st.code(cleaned_text)
-
-    text_vector = tfidf.transform([cleaned_text])
-
-    prediction = model.predict(text_vector)
-
-    label_map = {
-        -1: "Negative",
-         0: "Neutral",
-         1: "Positive"
-    }
-
-    sentiment = label_map[prediction[0]]
+    probs = pipe.predict_proba([user_input])[0]
+    classes = list(pipe.classes_)
+    sentiment = LABELS[classes[probs.argmax()]]
 
     if sentiment == "Positive":
         st.success("😊 Positive")
-
     elif sentiment == "Negative":
         st.error("😞 Negative")
-
     else:
         st.info("😐 Neutral")
-        
+
+    st.caption(f"Confidence: {probs.max():.0%}")
+    if probs.max() < 0.5:
+        st.warning("Low confidence: the model is unsure about this text.")
+
+    st.bar_chart({LABELS[c]: float(p) for c, p in zip(classes, probs)})
+
 with st.expander("ℹ About This Project"):
-
     st.write("""
-    This project performs sentiment analysis on textual data.
-
-    NLP Steps:
-    - Lowercasing
-    - URL Removal
-    - Stopword Removal
-    - Lemmatization
-    - TF-IDF Vectorization
-
-    Sentiments:
-    - Positive
-    - Neutral
-    - Negative
+    NLP steps: lowercasing, URL removal, stopword removal (negations kept),
+    lemmatization, TF-IDF vectorization (unigrams + bigrams).
+    Classifier: Logistic Regression with balanced class weights,
+    tuned with GridSearchCV.
     """)
-    
-
-
-    
