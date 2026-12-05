@@ -1,25 +1,46 @@
-import streamlit as st
+"""Streamlit web application for 3-class Sentiment Analysis."""
+
+import sys
+from pathlib import Path
+
 import joblib
-from preprocessing import clean_text, clean_batch  # clean_batch is required to load the pipeline
+import streamlit as st
+
+BASE_DIR = Path(__file__).resolve().parent
+SRC_DIR = BASE_DIR / "src"
+MODEL_PATH = BASE_DIR / "models" / "sentiment_pipeline.pkl"
+
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from preprocessing import clean_batch, clean_text  # noqa: E402, F401 (clean_batch required to unpickle)
+
 
 st.set_page_config(page_title="Sentiment Analysis", page_icon="📊")
 
+LABELS = {-1: "Negative", 0: "Neutral", 1: "Positive"}
+
+
 @st.cache_resource
 def load_pipeline():
-    return joblib.load("sentiment_pipeline.pkl")
+    """Load the trained preprocessing + TF-IDF + classifier pipeline."""
+    return joblib.load(MODEL_PATH)
+
 
 pipe = load_pipeline()
 
-LABELS = {-1: "Negative", 0: "Neutral", 1: "Positive"}
-
 st.title("📊 Sentiment Analysis using Machine Learning")
-st.markdown("""
+st.markdown(
+    """
 Classifies text as 😊 Positive, 😐 Neutral or 😞 Negative.
 Enter your text below and click **Predict Sentiment**.
-""")
+"""
+)
 
-st.sidebar.header("About Project")
-st.sidebar.write("""
+with st.sidebar:
+    st.header("About Project")
+    st.write(
+        """
 Dataset: Twitter Sentiment Dataset (27k tweets)
 
 Final model: Logistic Regression, tuned with GridSearchCV
@@ -30,11 +51,12 @@ Techniques:
 - Stopword removal (negations kept)
 - Lemmatization
 - TF-IDF with unigrams + bigrams
-""")
-st.sidebar.header("Sample Texts")
-st.sidebar.info("I really enjoyed this course and learned a lot.")
-st.sidebar.info("The service was average and acceptable.")
-st.sidebar.info("The product quality was poor and disappointing.")
+"""
+    )
+    st.header("Sample Texts")
+    st.info("I really enjoyed this course and learned a lot.")
+    st.info("The service was average and acceptable.")
+    st.info("The product quality was poor and disappointing.")
 
 user_input = st.text_area("Enter your text:")
 
@@ -67,9 +89,11 @@ if st.button("Predict Sentiment"):
     st.bar_chart({LABELS[c]: float(p) for c, p in zip(classes, probs)})
 
 with st.expander("ℹ About This Project"):
-    st.write("""
-    NLP steps: lowercasing, URL removal, stopword removal (negations kept),
-    lemmatization, TF-IDF vectorization (unigrams + bigrams).
-    Classifier: Logistic Regression with balanced class weights,
-    tuned with GridSearchCV.
-    """)
+    st.write(
+        """
+NLP steps: lowercasing, URL removal, stopword removal (negations kept),
+lemmatization, TF-IDF vectorization (unigrams + bigrams).
+Classifier: Logistic Regression with balanced class weights,
+tuned with GridSearchCV.
+"""
+    )
